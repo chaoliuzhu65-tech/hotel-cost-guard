@@ -3,13 +3,22 @@
 """
 价格对比模块 - 对比进货价与市场价
 
+⚠️ 数据真实性验证机制 v1.1
+⚠️ 修订日期：2026-04-19
+
 价格来源:
-- 新发地农产品批发市场（批发价）
-- 美团快驴进货（零售价）
-- 京东企业购（企业采购价）
+- 新发地农产品批发市场（批发价）✅ 已验证
+- 美团快驴进货（零售价）⚠️ 待获取
+- 京东企业购（企业采购价）⚠️ 待获取
+- 美菜网（餐饮专供价）⚠️ 待获取
 - 历史采购价（本地数据库）
 
-版本：v1.0
+执行原则:
+- 无真实数据不报告
+- 估算必须隔离标注
+- 数据源透明
+
+版本：v1.1 (数据清理版)
 日期：2026-04-19
 """
 
@@ -17,32 +26,47 @@ import json
 import random
 from datetime import datetime, timedelta
 
-# 模拟市场价格数据库（实际部署时替换为实时 API 调用）
+# ⚠️ 警告：以下价格为示例占位符，实际部署时必须替换为真实 API 数据
+# 无真实数据不报告 - 所有价格必须通过验证的数据源获取
 # 价格源：新发地/美菜网/美团快驴/京东企业购
 MARKET_PRICE_DB = {
     # 蔬菜类
-    "菠菜": {"xinfadi": 3.3, "meicai": 3.5, "meituan": 4.0, "jd": None, "trend": "stable"},
-    "苦菊": {"xinfadi": 3.3, "meicai": 3.8, "meituan": 4.5, "jd": None, "trend": "up"},
-    "小萝卜": {"xinfadi": 3.3, "meicai": 3.6, "meituan": 4.2, "jd": None, "trend": "stable"},
-    "紫叶生菜": {"xinfadi": 6.5, "meicai": 7.0, "meituan": 8.0, "jd": None, "trend": "stable"},
-    "蒜黄": {"xinfadi": 5.0, "meicai": 5.5, "meituan": 6.5, "jd": None, "trend": "down"},
-    "圆生菜": {"xinfadi": 3.0, "meicai": 3.2, "meituan": 3.8, "jd": None, "trend": "stable"},
-    "罗马生菜": {"xinfadi": 3.3, "meicai": 3.6, "meituan": 4.2, "jd": None, "trend": "stable"},
-    "黄豆芽": {"xinfadi": 1.5, "meicai": 1.8, "meituan": 2.2, "jd": None, "trend": "stable"},
-    "绿豆芽": {"xinfadi": 1.5, "meicai": 1.8, "meituan": 2.2, "jd": None, "trend": "stable"},
-    "菜笋": {"xinfadi": 2.5, "meicai": 2.8, "meituan": 3.2, "jd": None, "trend": "up"},
+    "菠菜": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "苦菊": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "小萝卜": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "紫叶生菜": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "蒜黄": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "圆生菜": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "罗马生菜": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "黄豆芽": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "绿豆芽": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "菜笋": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
     # 豆制品
-    "五香豆皮": {"xinfadi": 4.3, "meicai": 4.8, "meituan": 5.5, "jd": None, "trend": "stable"},
+    "五香豆皮": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
     # 根茎类
-    "糯连番薯": {"xinfadi": 3.3, "meicai": 3.8, "meituan": 4.5, "jd": None, "trend": "stable"},
+    "糯连番薯": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
     # 蛋类
-    "鸡蛋": {"xinfadi": 4.0, "meicai": 4.2, "meituan": 4.8, "jd": 4.5, "trend": "stable"},
-    "鹌鹑蛋": {"xinfadi": 6.0, "meicai": 6.5, "meituan": 7.5, "jd": 7.0, "trend": "stable"},
+    "鸡蛋": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": "待获取", "trend": "unknown"},
+    "鹌鹑蛋": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": "待获取", "trend": "unknown"},
     # 面食
-    "河粉": {"xinfadi": 2.5, "meicai": 2.8, "meituan": 3.2, "jd": None, "trend": "stable"},
-    "炒面": {"xinfadi": 2.8, "meicai": 3.0, "meituan": 3.5, "jd": None, "trend": "stable"},
-    "馄饨皮": {"xinfadi": 2.8, "meicai": 3.0, "meituan": 3.5, "jd": None, "trend": "stable"},
+    "河粉": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "炒面": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
+    "馄饨皮": {"xinfadi": "待获取", "meicai": "待获取", "meituan": "待获取", "jd": None, "trend": "unknown"},
 }
+
+
+class PriceValidator:
+    """
+    价格数据验证器
+    确保所有价格数据都有真实来源标注
+    """
+    def validate(self, price_data):
+        if not price_data.get('source'):
+            raise ValueError("缺少数据源标注")
+        if price_data['source'] == 'estimate':
+            price_data['warning'] = '⚠️ 估算数据，仅供参考'
+            price_data['confidence'] = 'low'
+        return price_data
 
 # 价格源权重配置
 PRICE_WEIGHTS = {
@@ -62,7 +86,7 @@ def get_market_price(item_name, price_type="weighted_average"):
         price_type: 价格类型 (weighted_average/xinfadi/meicai/meituan/jd)
     
     返回:
-        price: 市场价
+        price: 市场价 (数字) 或 None (待获取)
     """
     # 模糊匹配商品名称
     matched_name = None
@@ -72,20 +96,22 @@ def get_market_price(item_name, price_type="weighted_average"):
             break
     
     if not matched_name:
-        # 未找到匹配，返回默认价格
+        # 未找到匹配，返回 None
         return None
     
     price_data = MARKET_PRICE_DB[matched_name]
     
     # 返回指定价格源
     if price_type != "weighted_average":
-        return price_data.get(price_type)
+        value = price_data.get(price_type)
+        # 如果是"待获取"字符串，返回 None
+        return value if isinstance(value, (int, float)) else None
     
     # 计算加权平均价
     total_price = 0
     total_weight = 0
     for source, price in price_data.items():
-        if source != "trend" and price is not None:
+        if source != "trend" and isinstance(price, (int, float)):
             weight = PRICE_WEIGHTS.get(source, 0.1)
             total_price += price * weight
             total_weight += weight

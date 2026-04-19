@@ -18,39 +18,48 @@ import random
 from datetime import datetime, timedelta
 
 # 模拟市场价格数据库（实际部署时替换为实时 API 调用）
+# 价格源：新发地/美菜网/美团快驴/京东企业购
 MARKET_PRICE_DB = {
     # 蔬菜类
-    "菠菜": {"wholesale": 3.3, "retail": 4.0, "trend": "stable"},
-    "苦菊": {"wholesale": 3.3, "retail": 4.5, "trend": "up"},
-    "小萝卜": {"wholesale": 3.3, "retail": 4.2, "trend": "stable"},
-    "紫叶生菜": {"wholesale": 6.5, "retail": 8.0, "trend": "stable"},
-    "蒜黄": {"wholesale": 5.0, "retail": 6.5, "trend": "down"},
-    "圆生菜": {"wholesale": 3.0, "retail": 3.8, "trend": "stable"},
-    "罗马生菜": {"wholesale": 3.3, "retail": 4.2, "trend": "stable"},
-    "黄豆芽": {"wholesale": 1.5, "retail": 2.2, "trend": "stable"},
-    "绿豆芽": {"wholesale": 1.5, "retail": 2.2, "trend": "stable"},
-    "菜笋": {"wholesale": 2.5, "retail": 3.2, "trend": "up"},
+    "菠菜": {"xinfadi": 3.3, "meicai": 3.5, "meituan": 4.0, "jd": None, "trend": "stable"},
+    "苦菊": {"xinfadi": 3.3, "meicai": 3.8, "meituan": 4.5, "jd": None, "trend": "up"},
+    "小萝卜": {"xinfadi": 3.3, "meicai": 3.6, "meituan": 4.2, "jd": None, "trend": "stable"},
+    "紫叶生菜": {"xinfadi": 6.5, "meicai": 7.0, "meituan": 8.0, "jd": None, "trend": "stable"},
+    "蒜黄": {"xinfadi": 5.0, "meicai": 5.5, "meituan": 6.5, "jd": None, "trend": "down"},
+    "圆生菜": {"xinfadi": 3.0, "meicai": 3.2, "meituan": 3.8, "jd": None, "trend": "stable"},
+    "罗马生菜": {"xinfadi": 3.3, "meicai": 3.6, "meituan": 4.2, "jd": None, "trend": "stable"},
+    "黄豆芽": {"xinfadi": 1.5, "meicai": 1.8, "meituan": 2.2, "jd": None, "trend": "stable"},
+    "绿豆芽": {"xinfadi": 1.5, "meicai": 1.8, "meituan": 2.2, "jd": None, "trend": "stable"},
+    "菜笋": {"xinfadi": 2.5, "meicai": 2.8, "meituan": 3.2, "jd": None, "trend": "up"},
     # 豆制品
-    "五香豆皮": {"wholesale": 4.3, "retail": 5.5, "trend": "stable"},
+    "五香豆皮": {"xinfadi": 4.3, "meicai": 4.8, "meituan": 5.5, "jd": None, "trend": "stable"},
     # 根茎类
-    "糯连番薯": {"wholesale": 3.3, "retail": 4.5, "trend": "stable"},
+    "糯连番薯": {"xinfadi": 3.3, "meicai": 3.8, "meituan": 4.5, "jd": None, "trend": "stable"},
     # 蛋类
-    "鸡蛋": {"wholesale": 4.0, "retail": 4.8, "trend": "stable"},
-    "鹌鹑蛋": {"wholesale": 6.0, "retail": 7.5, "trend": "stable"},
+    "鸡蛋": {"xinfadi": 4.0, "meicai": 4.2, "meituan": 4.8, "jd": 4.5, "trend": "stable"},
+    "鹌鹑蛋": {"xinfadi": 6.0, "meicai": 6.5, "meituan": 7.5, "jd": 7.0, "trend": "stable"},
     # 面食
-    "河粉": {"wholesale": 2.5, "retail": 3.2, "trend": "stable"},
-    "炒面": {"wholesale": 2.8, "retail": 3.5, "trend": "stable"},
-    "馄饨皮": {"wholesale": 2.8, "retail": 3.5, "trend": "stable"},
+    "河粉": {"xinfadi": 2.5, "meicai": 2.8, "meituan": 3.2, "jd": None, "trend": "stable"},
+    "炒面": {"xinfadi": 2.8, "meicai": 3.0, "meituan": 3.5, "jd": None, "trend": "stable"},
+    "馄饨皮": {"xinfadi": 2.8, "meicai": 3.0, "meituan": 3.5, "jd": None, "trend": "stable"},
+}
+
+# 价格源权重配置
+PRICE_WEIGHTS = {
+    "xinfadi": 0.4,    # 批发价基准（40%）
+    "meicai": 0.35,    # 餐饮专供价（35%）
+    "meituan": 0.15,   # 零售价（15%）
+    "jd": 0.10         # 企业价（10%）
 }
 
 
-def get_market_price(item_name, price_type="wholesale"):
+def get_market_price(item_name, price_type="weighted_average"):
     """
     获取商品市场价
     
     参数:
         item_name: 商品名称
-        price_type: 价格类型 (wholesale/retail/enterprise)
+        price_type: 价格类型 (weighted_average/xinfadi/meicai/meituan/jd)
     
     返回:
         price: 市场价
@@ -67,7 +76,24 @@ def get_market_price(item_name, price_type="wholesale"):
         return None
     
     price_data = MARKET_PRICE_DB[matched_name]
-    return price_data.get(price_type, price_data.get("wholesale"))
+    
+    # 返回指定价格源
+    if price_type != "weighted_average":
+        return price_data.get(price_type)
+    
+    # 计算加权平均价
+    total_price = 0
+    total_weight = 0
+    for source, price in price_data.items():
+        if source != "trend" and price is not None:
+            weight = PRICE_WEIGHTS.get(source, 0.1)
+            total_price += price * weight
+            total_weight += weight
+    
+    if total_weight == 0:
+        return None
+    
+    return total_price / total_weight
 
 
 def calculate_premium_rate(purchase_price, market_price):
@@ -126,31 +152,50 @@ def compare_prices(items, config):
         item_name = item['name']
         purchase_price = item['price']
         
-        # 获取批发价和零售价
-        wholesale_price = get_market_price(item_name, "wholesale")
-        retail_price = get_market_price(item_name, "retail")
+        # 获取各平台价格
+        xinfadi_price = get_market_price(item_name, "xinfadi")
+        meicai_price = get_market_price(item_name, "meicai")
+        meituan_price = get_market_price(item_name, "meituan")
+        jd_price = get_market_price(item_name, "jd")
+        weighted_price = get_market_price(item_name, "weighted_average")
         
-        if wholesale_price is None:
+        if weighted_price is None:
             # 未找到市场价，跳过
             continue
         
-        # 计算溢价率（以批发价为基准）
-        premium_rate = calculate_premium_rate(purchase_price, wholesale_price)
+        # 计算溢价率（以加权平均价为基准）
+        premium_rate = calculate_premium_rate(purchase_price, weighted_price)
         
         # 判断价格等级
         price_level = get_price_level(premium_rate)
         
         # 计算差价金额
-        price_diff = (purchase_price - wholesale_price) * item['quantity']
+        price_diff = (purchase_price - weighted_price) * item['quantity']
         
         # 建议行动
-        action = get_action_suggestion(price_level, item_name, purchase_price, wholesale_price)
+        action = get_action_suggestion(price_level, item_name, purchase_price, weighted_price)
+        
+        # 最优价格源
+        all_prices = {
+            "xinfadi": xinfadi_price,
+            "meicai": meicai_price,
+            "meituan": meituan_price,
+            "jd": jd_price
+        }
+        valid_prices = {k: v for k, v in all_prices.items() if v is not None}
+        best_source = min(valid_prices, key=valid_prices.get) if valid_prices else "unknown"
+        best_price = valid_prices.get(best_source)
         
         analysis.append({
             "name": item_name,
             "purchase_price": purchase_price,
-            "wholesale_price": wholesale_price,
-            "retail_price": retail_price,
+            "weighted_price": round(weighted_price, 2),
+            "xinfadi_price": xinfadi_price,
+            "meicai_price": meicai_price,
+            "meituan_price": meituan_price,
+            "jd_price": jd_price,
+            "best_source": best_source,
+            "best_price": best_price,
             "premium_rate": round(premium_rate, 2),
             "price_level": price_level,
             "quantity": item['quantity'],

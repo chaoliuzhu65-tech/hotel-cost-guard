@@ -1,0 +1,82 @@
+{
+  "hotel": {
+    "name": "[酒店名称 - 请修改]",
+    "city": "[城市 - 请修改]",
+    "scale": "medium",
+    "daily_budget": 750,
+    "timezone": "Asia/Shanghai"
+  },
+  "suppliers": [
+    {
+      "name": "[供应商 A - 请修改]",
+      "contact": "[联系人 - 请修改]",
+      "phone": "[电话 - 请修改]",
+      "category": "蔬菜/水果/肉禽蛋/水产/粮油"
+    }
+  ],
+  "responsibles": {
+    "finance_director": {
+      "name": "[财务总监姓名 - 请修改]",
+      "open_id": "[飞书 open_id - 请修改]",
+      "deadline_hours": 48
+    },
+    "finance_staff": {
+      "name": "[财务同事姓名 - 请修改]",
+      "open_id": "[飞书 open_id - 请修改]",
+      "deadline_hours": 72
+    },
+    "chef": {
+      "name": "[厨师长姓名 - 请修改]",
+      "open_id": "[飞书 open_id - 请修改]",
+      "deadline_hours": 48
+    },
+    "operations_director": {
+      "name": "[运营总监姓名 - 请修改]",
+      "open_id": "[飞书 open_id - 请修改]",
+      "deadline_hours": 72
+    }
+  },
+  "notification": {
+    "platform": "feishu",
+    "app_id": "[飞书 App ID - 请修改]",
+    "app_secret": "[飞书 App Secret - 请修改]",
+    "default_as": "user"
+  },
+  "price_sources": [
+    {
+      "name": "新发地农产品批发市场",
+      "url": "https://www.xinfadi.com.cn/",
+      "type": "wholesale",
+      "enabled": true
+    },
+    {
+      "name": "美团快驴进货",
+      "url": "https://kuailv.meituan.com/",
+      "type": "retail",
+      "enabled": true
+    },
+    {
+      "name": "京东企业购",
+      "url": "https://b.jd.com/",
+      "type": "enterprise",
+      "enabled": true
+    }
+  ],
+  "thresholds": {
+    "red_alert": 50,
+    "orange_alert": 30,
+    "yellow_alert": 20,
+    "blue_normal": -10
+  },
+  "privacy": {
+    "enable_masking": true,
+    "hotel_name_pattern": "[酒店 {id}]",
+    "supplier_name_pattern": "[供应商 {id}]",
+    "phone_mask_pattern": "{prefix}****{suffix}"
+  },
+  "schedule": {
+    "daily_analysis_hour": 7,
+    "weekly_report_day": "monday",
+    "monthly_report_day": 1
+  }
+}
